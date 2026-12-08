@@ -53,7 +53,9 @@ export async function updateSession(request: NextRequest) {
       !request.nextUrl.pathname.startsWith('/login') &&
       !request.nextUrl.pathname.startsWith('/signup') &&
       !request.nextUrl.pathname.startsWith('/forgot-password') &&
-      !request.nextUrl.pathname.startsWith('/reset-password')
+      !request.nextUrl.pathname.startsWith('/reset-password') &&
+      // Mentorship dashboard sign-in hand-off (signs the person in itself)
+      request.nextUrl.pathname !== '/crm'
     ) {
       // Redirect to appropriate login page based on current path
       const url = request.nextUrl.clone()

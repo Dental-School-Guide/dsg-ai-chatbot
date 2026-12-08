@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { MessageFeedback } from './message-feedback';
+import { openDashboardPage } from '@/lib/crm/browser';
 
 export function ChatMessage({
   role,
@@ -85,7 +86,16 @@ export function ChatMessage({
                       </blockquote>
                     ),
                     a: ({ children, href }) => (
-                      <a href={href} className="text-[#8b5cf6] hover:text-[#a78bfa] underline font-medium transition-colors" target="_blank" rel="noopener noreferrer">
+                      <a
+                        href={href}
+                        className="text-[#8b5cf6] hover:text-[#a78bfa] underline font-medium transition-colors"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => {
+                          // Mentorship dashboard chats: page links open in the dashboard itself
+                          if (openDashboardPage(href)) e.preventDefault();
+                        }}
+                      >
                         {children}
                       </a>
                     ),

@@ -5,8 +5,9 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Send, Check } from "lucide-react";
+import { Send, Check, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
+import { useVoiceTyping, useVoiceTypingAvailable } from "@/lib/crm/voice-typing";
 
 interface ChatComposerProps {
   className?: string;
@@ -22,6 +23,10 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
   const [isTyping, setIsTyping] = useState(false);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousAgentModeRef = useRef<string | null | undefined>(agentMode);
+
+  // Free voice typing (browser built-in), only in mentorship dashboard chats
+  const voiceAvailable = useVoiceTypingAvailable();
+  const voice = useVoiceTyping(setMessage, (msg) => toast.error(msg));
 
   useEffect(() => {
     return () => {
@@ -79,6 +84,7 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
   const showAnimatedBorder = isFocused || isTyping;
 
   const handleSend = () => {
+    if (voice.listening) voice.stop();
     if (message.trim() && !isLoading && onSend) {
       onSend(message);
       setMessage("");
@@ -121,7 +127,7 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
                 onFocus={handleFocus}
                 onBlur={handleBlur}
                 onKeyDown={handleKeyDown}
-                placeholder="Type your message... (Shift+Enter = new line)"
+                placeholder={voice.listening ? "Listening… speak now, then tap the mic again to stop" : "Type your message... (Shift+Enter = new line)"}
               />
             </div>
 
@@ -178,8 +184,24 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
           </div>
         </div>
 
-        {/* Right: send button OUTSIDE the glow */}
-        <div className="flex items-center">
+        {/* Right: (mic +) send button OUTSIDE the glow */}
+        <div className="flex items-center gap-2">
+          {voiceAvailable && (
+            <button
+              type="button"
+              onClick={() => (voice.listening ? voice.stop() : voice.start(message))}
+              className={cn(
+                "flex h-10 w-10 items-center justify-center rounded-xl border transition-colors",
+                voice.listening
+                  ? "animate-pulse border-red-500/60 bg-red-500/20 text-red-300"
+                  : "border-[--dsg-border,rgba(255,255,255,0.12)] text-[--dsg-muted] hover:text-[--dsg-text]"
+              )}
+              aria-label={voice.listening ? "Stop voice typing" : "Speak your message"}
+              title={voice.listening ? "Stop" : "Speak your message"}
+            >
+              {voice.listening ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-4 w-4" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleSend}
