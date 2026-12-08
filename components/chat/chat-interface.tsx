@@ -5,6 +5,7 @@ import { ChatMessage } from './chat-message';
 import { ChatComposer } from './chat-composer';
 import { EssayUpload } from '../essay-upload';
 import { apiFetch } from '@/lib/api-client';
+import { getCrmContext } from '@/lib/crm/browser';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -171,6 +172,8 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
           messages: apiMessages,
           conversationId: convId,
           agentMode: agentMode, // Pass the selected agent mode
+          // Only present when opened from the mentorship dashboard
+          crmContext: getCrmContext() || undefined,
         }),
       });
 

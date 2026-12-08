@@ -6,6 +6,7 @@ import { createVolunteerAgent } from '@/lib/ai/volunteer-agent';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as createServiceClient } from '@supabase/supabase-js';
 import { NextRequest } from 'next/server';
+import { loadCrmChatContext } from '@/lib/crm/student-context';
 
 function inferAgentModeFromMessage(content: string): string | null {
   const text = content.toLowerCase();
@@ -208,10 +209,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Chats opened from the mentorship dashboard (CRM) carry a signed pass so
+    // Eden knows the student. Normal Dental Guru chats don't, and are unchanged.
+    const crmContext = body.crmContext ? await loadCrmChatContext(body.crmContext, user.email) : null;
+    if (crmContext) {
+      messagesToSend = [crmContext.systemMessage, ...messagesToSend];
+    }
+
     // Get streaming response from agent with memory context
     const result = await agent.streamText(messagesToSend, {
       userId: user.id,
       conversationId: conversationId || `conv_${Date.now()}`,
+      ...(crmContext?.tools.length ? { tools: crmContext.tools } : {}),
     });
 
     // ID for the assistant message we're about to save; sent to the client so the
@@ -264,7 +273,11 @@ export async function POST(req: NextRequest) {
 
               // Fetch source information from context_links
               let sourcesText = '';
-              if (contextIds.size > 0) {
+              // Chats opened from the mentorship dashboard: only show lesson links when
+              // Eden actually used the lessons (normal Dental Guru chats are unchanged).
+              const skipSources = !!crmContext && !crmContext.usedLessons();
+              if (skipSources) console.log('[Chat API] CRM chat did not use lessons; no sources added');
+              if (contextIds.size > 0 && !skipSources) {
                 const { data: contextLinks, error: linksError } = await supabase
                   .from('context_links')
                   .select('id, context_name, link')
