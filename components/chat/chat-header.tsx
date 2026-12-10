@@ -51,16 +51,16 @@ export function ChatHeader({ className }: { className?: string }) {
   return (
     <header
       className={cn(
-        "flex min-h-[60px] items-center justify-between gap-4 rounded-2xl border border-[--dsg-edge] dsg-panel-gradient px-4 py-2 text-[--dsg-text] shadow-sm",
+        "dg-header flex min-h-[60px] items-center justify-between gap-4 rounded-2xl border border-[--dsg-edge] dsg-panel-gradient px-4 py-2 text-[--dsg-text] shadow-sm",
         className
       )}
     >
       <div className="flex items-center gap-3 overflow-hidden">
         <div className="flex flex-col sm:items-baseline sm:gap-2 overflow-hidden">
-          <h1 className="dsg-gradient-text text-lg font-bold whitespace-nowrap">
+          <h1 className="dg-header-title dsg-gradient-text text-lg font-bold whitespace-nowrap">
             Hi I'm Eden, your AI mentor.
           </h1>
-          <p className="truncate text-xs text-[--dsg-muted]">
+          <p className="dg-header-sub truncate text-xs text-[--dsg-muted]">
             Ask anything about prerequisites, personal statements, DAT strategy, or interviews.
           </p>
         </div>

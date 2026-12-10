@@ -268,9 +268,9 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
   };
 
   return (
-    <div className="mt-4 flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[--dsg-edge] dsg-chat-bg p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto space-y-5 pr-2 scrollbar-themed">
+    <div className="dg-chat mt-4 flex min-h-0 flex-1 flex-col">
+      <div className="dg-messages flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[--dsg-edge] dsg-chat-bg p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div ref={messagesContainerRef} className="dg-scroll flex-1 overflow-y-auto space-y-5 pr-2 scrollbar-themed">
           {/* Show Essay Upload if in Essay feedback mode and no messages yet */}
           {showEssayUpload && (
             <div className="space-y-4">
@@ -312,7 +312,7 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
 
       {!showEssayUpload && (
         <ChatComposer 
-          className="mt-4" 
+          className="dg-composer mt-4" 
           onSend={handleSendMessage} 
           isLoading={isLoading}
           agentMode={agentMode}
