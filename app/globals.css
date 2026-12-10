@@ -613,3 +613,41 @@
   box-shadow: 0 0 0 3px var(--dsg-gold-12) inset;
 }
 
+
+/* Short quick-button names only appear in the phone layout below */
+.dg-pill-short { display: none; }
+
+/* Phone layout for chats opened from the mentorship dashboard (Mentor Assistant).
+   Only applies when <html data-crm-chat> is set, so the public site is unchanged. */
+@media (max-width: 639px) {
+  html[data-crm-chat] .dg-shell { padding: 0 !important; }
+  html[data-crm-chat] .dg-frame { border: 0 !important; border-radius: 0 !important; padding: 0 !important; box-shadow: none !important; }
+  html[data-crm-chat] .dg-inner { border-radius: 0 !important; padding: 6px !important; }
+  html[data-crm-chat] .dg-header { min-height: 0 !important; padding: 8px 12px !important; margin-bottom: 0 !important; }
+  html[data-crm-chat] .dg-header-title { font-size: 15px !important; }
+  html[data-crm-chat] .dg-header-sub { display: none !important; }
+  html[data-crm-chat] .dg-chat { margin-top: 6px !important; }
+  html[data-crm-chat] .dg-messages { padding: 10px 8px !important; }
+  html[data-crm-chat] .dg-scroll { padding-right: 2px !important; }
+  html[data-crm-chat] .dg-scroll > * + * { margin-top: 14px !important; }
+  html[data-crm-chat] .dg-msg { gap: 0 !important; }
+  html[data-crm-chat] .dg-msg-avatar { display: none !important; }
+  html[data-crm-chat] .dg-msg > div:last-child { max-width: 100%; min-width: 0; }
+  html[data-crm-chat] .dg-msg.flex-row-reverse > div:last-child { padding-left: 32px; }
+  html[data-crm-chat] .dg-msg:not(.flex-row-reverse) > div:last-child { padding-right: 16px; }
+  html[data-crm-chat] .dg-bubble { padding: 12px 14px !important; }
+  html[data-crm-chat] .dg-composer { margin-top: 6px !important; }
+  html[data-crm-chat] .dg-composer-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 6px !important; }
+  html[data-crm-chat] .dg-composer-actions { justify-content: flex-end; }
+  html[data-crm-chat] .dg-composer-actions > button { height: 40px; }
+  html[data-crm-chat] .dg-composer-actions > button:last-child { flex: 1; justify-content: center; }
+  /* 16px stops iPhones zooming in when you tap the box */
+  html[data-crm-chat] .dg-textarea { min-height: 44px !important; font-size: 16px !important; }
+  /* The four quick buttons: small, short names, all on one row */
+  html[data-crm-chat] .dg-pills { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px !important; }
+  html[data-crm-chat] .dg-pills > * { width: 100%; height: 24px !important; padding: 0 4px !important; font-size: 11px !important; justify-content: center; transform: none !important; }
+  html[data-crm-chat] .dg-pills svg { margin-left: 3px !important; height: 10px; width: 10px; }
+  html[data-crm-chat] .dg-pill-long { display: none; }
+  html[data-crm-chat] .dg-pill-short { display: inline !important; }
+  html[data-crm-chat] .dg-protip { display: none !important; }
+}

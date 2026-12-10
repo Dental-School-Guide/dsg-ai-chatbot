@@ -9,6 +9,14 @@ import { Send, Check, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { useVoiceTyping, useVoiceTypingAvailable } from "@/lib/crm/voice-typing";
 
+/** Shorter names for the quick buttons, used only in the phone layout of dashboard chats. */
+const SHORT_LABEL: Record<string, string> = {
+  "Essay feedback": "Essay",
+  "Volunteer Ideas": "Volunteer",
+  "School Info": "Schools",
+  "Interview Drill": "Interview",
+};
+
 interface ChatComposerProps {
   className?: string;
   onSend?: (message: string) => void;
@@ -101,7 +109,7 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
   return (
     <div className={cn("w-full", className)}>
       {/* Top: input + send in two columns */}
-      <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+      <div className="dg-composer-grid grid grid-cols-[1fr_auto] items-end gap-3">
         {/* Left: glowing input shell only */}
         <div className="chat-composer-border-shell">
           <div
@@ -121,7 +129,7 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
           <div className="chat-composer-panel rounded-2xl">
             <div className="rounded-2xl border border-none ">
               <Textarea
-                className="min-h-[70px] w-full resize-none rounded-xl border-0 bg-transparent text-sm text-[--dsg-text] placeholder:text-[--dsg-muted] focus-visible:ring-0"
+                className="dg-textarea min-h-[70px] w-full resize-none rounded-xl border-0 bg-transparent text-sm text-[--dsg-text] placeholder:text-[--dsg-muted] focus-visible:ring-0"
                 value={message}
                 onChange={handleChange}
                 onFocus={handleFocus}
@@ -131,7 +139,7 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
               />
             </div>
 
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="dg-pills mt-2 flex flex-wrap gap-2">
               {['Essay feedback', 'Volunteer Ideas', 'School Info', 'Interview Drill'].map((mode) => {
                 const isSelected = agentMode === mode;
                 return (
@@ -173,7 +181,8 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
                       isSelected && "border-solid bg-[--dsg-gold] text-black font-semibold scale-105 shadow-lg shadow-[--dsg-gold]/20"
                     )}
                   >
-                    {mode}
+                    <span className="dg-pill-long">{mode}</span>
+                    <span className="dg-pill-short">{SHORT_LABEL[mode]}</span>
                     {isSelected && (
                       <Check className="ml-1.5 h-3 w-3" />
                     )}
@@ -185,7 +194,7 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
         </div>
 
         {/* Right: (mic +) send button OUTSIDE the glow */}
-        <div className="flex items-center gap-2">
+        <div className="dg-composer-actions flex items-center gap-2">
           {voiceAvailable && (
             <button
               type="button"
@@ -216,7 +225,7 @@ export function ChatComposer({ className, onSend, isLoading, agentMode, onAgentM
       </div>
 
       {/* Pro tip section */}
-      <div className="mt-2 text-xs text-[--dsg-muted] inline-flex items-center gap-2">
+      <div className="dg-protip mt-2 text-xs text-[--dsg-muted] inline-flex items-center gap-2">
         ⚡Pro tip: Click on Essay Feedback to have your personal statement scored and edited.
       </div>
     </div>

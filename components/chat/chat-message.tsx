@@ -25,10 +25,10 @@ export function ChatMessage({
 }) {
   const isAssistant = role === "assistant";
   return (
-    <div className={cn("flex items-start gap-3", !isAssistant && "flex-row-reverse text-right", className)}>
+    <div className={cn("dg-msg flex items-start gap-3", !isAssistant && "flex-row-reverse text-right", className)}>
       <Avatar
         className={cn(
-          "mt-1 h-8 w-8 text-xs font-semibold flex items-center justify-center rounded-full border",
+          "dg-msg-avatar mt-1 h-8 w-8 text-xs font-semibold flex items-center justify-center rounded-full border",
           isAssistant 
             ? "dsg-bubble-ai text-[--dsg-gold]" 
             : "dsg-bubble-user text-[--dsg-accent]"
@@ -45,7 +45,7 @@ export function ChatMessage({
       <div className={cn("flex-1", !isAssistant && "flex flex-col items-end")}>
         <div
           className={cn(
-            "relative overflow-hidden rounded-2xl p-4 text-[--dsg-text] border",
+            "dg-bubble relative overflow-hidden rounded-2xl p-4 text-[--dsg-text] border",
             isAssistant ? "dsg-bubble-ai" : "dsg-bubble-user"
           )}
         >
