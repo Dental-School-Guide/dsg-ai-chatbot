@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createClient as createServiceClient } from '@supabase/supabase-js';
 import { NextRequest } from 'next/server';
 import { loadCrmChatContext } from '@/lib/crm/student-context';
+import { ANSWER_PROGRESS, START_PROGRESS, toolProgress, type ChatFailure } from '@/lib/chat-progress';
 
 function inferAgentModeFromMessage(content: string): string | null {
   const text = content.toLowerCase();
@@ -72,9 +73,15 @@ function inferAgentModeFromMessage(content: string): string | null {
 }
 
 export const runtime = 'nodejs';
-export const maxDuration = 30;
+// Questions that need a transcript plus school stats can take a minute or more.
+export const maxDuration = 300;
+
+// Stop a little before the host cuts the connection, so the chat can say why.
+const ANSWER_DEADLINE_MS = Number(process.env.CHAT_DEADLINE_MS) || 280_000;
+const KEEP_ALIVE_MS = 10_000;
 
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now();
   try {
     // Verify authentication - check both cookies and Authorization header
     const authHeader = req.headers.get('authorization');
@@ -234,11 +241,49 @@ export async function POST(req: NextRequest) {
     
     const stream = new ReadableStream({
       async start(controller) {
+        let closed = false;
+        const send = (text: string) => {
+          if (closed) return;
+          try {
+            controller.enqueue(encoder.encode(text));
+          } catch {
+            closed = true; // the person closed the chat
+          }
+        };
+        const close = () => {
+          if (closed) return;
+          closed = true;
+          try {
+            controller.close();
+          } catch {
+            // already closed
+          }
+        };
+        const fail = (reason: ChatFailure) => send(`data: ${JSON.stringify({ type: 'error', reason })}\n\n`);
+        const progress = (content: string | null) => {
+          if (crmContext && content) send(`data: ${JSON.stringify({ type: 'status', content })}\n\n`);
+        };
+
+        // Long lookups send nothing for a while; this keeps the connection open.
+        const keepAlive = setInterval(() => send(': still working\n\n'), KEEP_ALIVE_MS);
+        // Only the reply ends here. Work already under way carries on, so a
+        // transcript being read is still saved and the next try is quicker.
+        const deadline = setTimeout(() => {
+          console.error('[Chat API] Answer stopped at the time limit');
+          fail('timeout');
+          close();
+        }, Math.max(0, ANSWER_DEADLINE_MS - (Date.now() - startedAt)));
+
+        progress(START_PROGRESS);
+        let modelError = false;
         try {
           for await (const chunk of result.fullStream) {
+            if (chunk.type === 'tool-call') progress(toolProgress(chunk.toolName));
+            else if (chunk.type === 'tool-result') progress(ANSWER_PROGRESS);
             // Handle different chunk types
             if (chunk.type === 'error') {
               // Surface model/API failures instead of leaving an empty reply bubble
+              modelError = true;
               const err: any = (chunk as any).error;
               const detail = err?.message || String(err);
               console.error('[Chat API] Model error:', detail, err?.statusCode ?? '', err?.responseBody ?? '');
@@ -246,7 +291,7 @@ export async function POST(req: NextRequest) {
                 type: 'text',
                 content: "Sorry, I'm having trouble answering right now. Please try again in a few minutes.",
               });
-              controller.enqueue(encoder.encode(`data: ${data}\n\n`));
+              send(`data: ${data}\n\n`);
               continue;
             }
             if (chunk.type === 'text-delta') {
@@ -255,8 +300,13 @@ export async function POST(req: NextRequest) {
                 type: 'text', 
                 content: chunk.text 
               });
-              controller.enqueue(encoder.encode(`data: ${data}\n\n`));
+              send(`data: ${data}\n\n`);
             } else if (chunk.type === 'finish') {
+              // Looked things up but never wrote anything: say so, and don't save a blank answer
+              if (!fullAssistantMessage.trim()) {
+                if (!modelError) fail('empty');
+                break;
+              }
               // Collect context_ids from the result context if available
               const sources = result.context?.get('sources') as any[] | undefined;
               console.log('[Chat API] Sources from context:', sources);
@@ -311,7 +361,7 @@ export async function POST(req: NextRequest) {
                         type: 'text', 
                         content: sourcesText 
                       });
-                      controller.enqueue(encoder.encode(`data: ${sourcesData}\n\n`));
+                      send(`data: ${sourcesData}\n\n`);
                     }
                   }
                 }
@@ -457,13 +507,19 @@ export async function POST(req: NextRequest) {
                 usage: chunk.totalUsage,
                 messageId: conversationId ? assistantMessageId : undefined,
               });
-              controller.enqueue(encoder.encode(`data: ${data}\n\n`));
+              send(`data: ${data}\n\n`);
             }
           }
-          controller.close();
+          // The apology for a model error was already sent as the answer
+          if (modelError && !fullAssistantMessage.trim()) send(`data: ${JSON.stringify({ type: 'finish' })}\n\n`);
+          close();
         } catch (error) {
           console.error('Stream error:', error);
-          controller.error(error);
+          fail('failed');
+          close();
+        } finally {
+          clearInterval(keepAlive);
+          clearTimeout(deadline);
         }
       },
     });
