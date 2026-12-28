@@ -6,6 +6,7 @@ import { ChatComposer } from './chat-composer';
 import { EssayUpload } from '../essay-upload';
 import { apiFetch } from '@/lib/api-client';
 import { getCrmContext } from '@/lib/crm/browser';
+import { failureMessage, type ChatFailure } from '@/lib/chat-progress';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -45,6 +46,9 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
     },
   ]);
   const [isLoading, setIsLoading] = useState(false);
+  // Mentorship dashboard chats only: what Eden is doing right now
+  const [progress, setProgress] = useState<string | null>(null);
+  const [takingLong, setTakingLong] = useState(false);
   const [currentConversationId, setCurrentConversationId] = useState<string | undefined>(conversationId);
   const [userMessageCount, setUserMessageCount] = useState(0);
   const [showEssayUpload, setShowEssayUpload] = useState(false);
@@ -62,7 +66,7 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, progress, takingLong]);
 
   // Show essay upload when in Essay feedback mode and conversation just started
   useEffect(() => {
@@ -150,6 +154,20 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
     const userMessage: Message = { role: 'user', content };
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
+    const inDashboard = !!getCrmContext();
+    const longTimer = inDashboard ? setTimeout(() => setTakingLong(true), 20_000) : undefined;
+    let assistantMessage = '';
+    let answered = false;
+    let finished = false;
+    let failure: ChatFailure | null = null;
+
+    // The public chat keeps its usual wording; the dashboard explains what happened
+    const showFailure = (reason: ChatFailure) => {
+      const text = inDashboard
+        ? failureMessage(reason, !!assistantMessage.trim())
+        : 'Sorry, I encountered an error. Please try again.';
+      setMessages((prev) => [...prev, { role: 'assistant', content: text }]);
+    };
 
     try {
       // Generate conversation ID if needed (Voltagent will create it)
@@ -184,18 +202,27 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
       // Handle streaming response
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
-      let assistantMessage = '';
+      let pending = '';
 
-      // Add empty assistant message that we'll update
-      setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
+      // Shows the answer so far, adding its bubble when the first words arrive
+      const showAnswer = (text: string, id?: string) => {
+        const isFirst = !answered;
+        answered = true;
+        setMessages((prev) => {
+          const next: Message = { role: 'assistant', content: text, ...(id ? { id } : {}) };
+          return isFirst ? [...prev, next] : [...prev.slice(0, -1), next];
+        });
+      };
 
       if (reader) {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
-          const chunk = decoder.decode(value);
-          const lines = chunk.split('\n');
+          // A line can arrive in two pieces, so keep the unfinished end for next time
+          pending += decoder.decode(value, { stream: true });
+          const lines = pending.split('\n');
+          pending = lines.pop() ?? '';
 
           for (const line of lines) {
             if (line.startsWith('data: ')) {
@@ -203,25 +230,16 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
                 const data = JSON.parse(line.slice(6));
                 if (data.type === 'text') {
                   assistantMessage += data.content;
-                  // Update the last message (assistant's message)
-                  setMessages((prev) => {
-                    const newMessages = [...prev];
-                    newMessages[newMessages.length - 1] = {
-                      role: 'assistant',
-                      content: assistantMessage,
-                    };
-                    return newMessages;
-                  });
-                } else if (data.type === 'finish' && data.messageId) {
+                  setProgress(null);
+                  showAnswer(assistantMessage);
+                } else if (data.type === 'status') {
+                  setProgress(data.content);
+                } else if (data.type === 'error') {
+                  failure = data.reason ?? 'failed';
+                } else if (data.type === 'finish') {
+                  finished = true;
                   // Attach the saved ID so the student can rate this answer
-                  setMessages((prev) => {
-                    const newMessages = [...prev];
-                    const last = newMessages[newMessages.length - 1];
-                    if (last?.role === 'assistant') {
-                      newMessages[newMessages.length - 1] = { ...last, id: data.messageId };
-                    }
-                    return newMessages;
-                  });
+                  if (data.messageId && answered) showAnswer(assistantMessage, data.messageId);
                 }
               } catch (e) {
                 // Skip invalid JSON
@@ -229,6 +247,11 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
             }
           }
         }
+      }
+
+      if (failure || !finished) {
+        showFailure(failure ?? 'failed');
+        return;
       }
 
       // Update user message count and notify parent
@@ -255,14 +278,11 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
       }
     } catch (error) {
       console.error('Error sending message:', error);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: 'Sorry, I encountered an error. Please try again.',
-        },
-      ]);
+      showFailure('failed');
     } finally {
+      clearTimeout(longTimer);
+      setTakingLong(false);
+      setProgress(null);
       setIsLoading(false);
     }
   };
@@ -296,14 +316,18 @@ export function ChatInterface({ conversationId, onConversationCreated, onConvers
             />
           ))}
           
-          {isLoading && messages[messages.length - 1]?.role === 'user' && (
+          {isLoading && (progress || messages[messages.length - 1]?.role === 'user') && (
             <ChatMessage role="assistant">
               <p className="text-[--text-dim]">
-                {agentMode === 'Essay feedback' ? 'Analyzing your essay...' 
+                {progress ? progress
+                 : agentMode === 'Essay feedback' ? 'Analyzing your essay...' 
                  : agentMode === 'Interview Drill' ? 'Preparing interview questions...'
                  : agentMode === 'School Info' ? 'Searching school information...'
                  : 'Thinking...'}
               </p>
+              {progress && takingLong && (
+                <p className="mt-1 text-xs text-[--text-dim]">Bigger questions can take a minute or two. You can leave this open.</p>
+              )}
             </ChatMessage>
           )}
           <div />

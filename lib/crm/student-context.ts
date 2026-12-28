@@ -25,6 +25,8 @@ const ROLE_LABEL: Record<string, string> = {
 
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_DOCUMENT_TEXT = 40000;
+// Leaves time to still answer (without the document) if a file is very slow to read.
+const DOCUMENT_READ_MS = 150_000;
 
 async function crmFetch(path: string, token: string, init?: RequestInit) {
   const base = crmApiUrl();
@@ -274,6 +276,7 @@ function buildTools(token: string) {
 
         const { text } = await generateText({
           model: google(MODELS.chat),
+          abortSignal: AbortSignal.timeout(DOCUMENT_READ_MS),
           messages: [
             {
               role: 'user',
